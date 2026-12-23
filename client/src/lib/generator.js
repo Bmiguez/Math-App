@@ -10,13 +10,14 @@ export const OPS = {
   proportion: 'Regra de três',
   interest: 'Juros simples',
   sequence: 'Cálculo em sequência',
+  equation: 'Equações (achar\u00a0o\u00a0X)',
 };
 
 export const LEVELS = [
-  { n: 1, name: 'Percentuais simples', desc: '10%, 20%, 25%, 50% de valores até R$ 1.000', timeLimit: 6, focus: ['percent'], review: ['addsub', 'mult'] },
-  { n: 2, name: 'Margem e markup', desc: 'Margem bruta/líquida, markup, preço unitário', timeLimit: 8, focus: ['margin'], review: ['percent', 'div', 'mult'] },
-  { n: 3, name: 'Proporção e juros', desc: 'Regra de três, scaling e juros simples', timeLimit: 8, focus: ['proportion', 'interest'], review: ['margin', 'percent', 'div'] },
-  { n: 4, name: 'Sequências', desc: 'Desconto + imposto, markup + comissão', timeLimit: 10, focus: ['sequence'], review: ['proportion', 'margin', 'interest'] },
+  { n: 1, name: 'Percentuais simples', desc: '10%, 20%, 25%, 50% de valores até R$\u00a01.000', timeLimit: 6, focus: ['percent'], review: ['addsub', 'mult', 'equation'] },
+  { n: 2, name: 'Margem e markup', desc: 'Margem bruta/líquida, markup, preço unitário', timeLimit: 8, focus: ['margin'], review: ['percent', 'div', 'mult', 'equation'] },
+  { n: 3, name: 'Proporção e juros', desc: 'Regra de três, scaling e juros simples', timeLimit: 8, focus: ['proportion', 'interest'], review: ['margin', 'percent', 'div', 'equation'] },
+  { n: 4, name: 'Sequências', desc: 'Desconto + imposto, markup + comissão', timeLimit: 10, focus: ['sequence'], review: ['proportion', 'margin', 'interest', 'equation'] },
   { n: 5, name: 'Números reais', desc: 'Milhões, decimais e percentuais quebrados', timeLimit: 10, focus: Object.keys(OPS), review: [] },
 ];
 
@@ -26,6 +27,13 @@ export const PROMOTION_MIN_QUESTIONS = 10;
 
 export function levelInfo(n) {
   return LEVELS[Math.min(Math.max(n, 1), MAX_LEVEL) - 1];
+}
+
+/** Seconds allowed per question. Equations take more steps, so they get a little longer. */
+export function timeLimitFor(level, op) {
+  const info = levelInfo(level);
+  if (op === 'equation') return info.n <= 1 ? 8 : 10;
+  return info.timeLimit;
 }
 
 // ---------- random helpers ----------
@@ -70,8 +78,223 @@ function divTip(total, n, unit, M) {
   return `Teste um valor redondo: ${fmt(n, 0)} × ${M(guess)} = ${M(n * guess)}; faltam ${M(total - n * guess)}, que ÷ ${fmt(n, 0)} dá ${M(unit - guess)}.`;
 }
 
+// ---------- equations ----------
+// Every equation is built from its solution, so x is always a clean number.
+// `equation` is displayed on its own; `context` is the optional business story.
+
+const n0 = (v) => fmt(v, 2);
+const mil = (v) => (v >= 1000 && v % 100 === 0 ? `${fmt(v / 1000, 1)} mil` : fmt(v, 0));
+const coef = (k) => (k === 1 ? 'x' : `${n0(k)}x`);
+
+function eq({ equation, context = '', x, unit = '', steps, tip, check }) {
+  return {
+    op: 'equation',
+    equation,
+    context,
+    prompt: `${context ? `${context} ` : 'Ache o x: '}${equation}`,
+    expr: equation,
+    answer: x,
+    unit,
+    steps: [...steps, `Confira: ${check}`],
+    tip,
+  };
+}
+
+const equationsByLevel = {
+  // One operation to undo.
+  1(rng) {
+    const kind = pick(rng, ['add', 'sub', 'mul', 'div']);
+    if (kind === 'add' || kind === 'sub') {
+      const plus = kind === 'add';
+      const x = int(rng, 6, 80);
+      const a = plus ? int(rng, 3, 60) : int(rng, 2, x - 1);
+      const b = plus ? x + a : x - a;
+      return eq({
+        equation: `x ${plus ? '+' : '−'} ${a} = ${n0(b)}`, x,
+        steps: [`x = ${n0(b)} ${plus ? '−' : '+'} ${a}`, `x = ${x}`],
+        tip: plus
+          ? `O ${a} está somando: passe para o outro lado subtraindo.`
+          : `O ${a} está subtraindo: passe para o outro lado somando.`,
+        check: `${x} ${plus ? '+' : '−'} ${a} = ${n0(b)}`,
+      });
+    }
+    const a = int(rng, 2, 9);
+    if (kind === 'mul') {
+      const x = int(rng, 3, 30);
+      return eq({
+        equation: `${a}x = ${a * x}`, x,
+        steps: [`x = ${a * x} ÷ ${a}`, `x = ${x}`],
+        tip: `O ${a} multiplica o x: divida os dois lados por ${a}.`,
+        check: `${a} × ${x} = ${a * x}`,
+      });
+    }
+    const r = int(rng, 3, 25);
+    return eq({
+      equation: `x ÷ ${a} = ${r}`, x: a * r,
+      steps: [`x = ${r} × ${a}`, `x = ${a * r}`],
+      tip: `O ${a} divide o x: multiplique os dois lados por ${a}.`,
+      check: `${a * r} ÷ ${a} = ${r}`,
+    });
+  },
+
+  // Two operations: undo the sum first, then the product.
+  2(rng) {
+    const a = int(rng, 2, 9);
+    if (rng() < 0.25) {
+      const r = int(rng, 4, 20);
+      const b = int(rng, 2, 30);
+      return eq({
+        equation: `x ÷ ${a} + ${b} = ${r + b}`, x: a * r,
+        steps: [`x ÷ ${a} = ${r + b} − ${b} = ${r}`, `x = ${r} × ${a} = ${a * r}`],
+        tip: `Desfaça de fora para dentro: primeiro tire o ${b}, depois multiplique por ${a}.`,
+        check: `${a * r} ÷ ${a} + ${b} = ${r + b}`,
+      });
+    }
+    const x = int(rng, 3, 25);
+    const plus = rng() < 0.6;
+    const b = plus ? int(rng, 2, 12) * 5 : int(rng, 1, a * x - 1);
+    const c = plus ? a * x + b : a * x - b;
+    const [sign, undo] = plus ? ['+', '−'] : ['−', '+'];
+    return eq({
+      equation: `${a}x ${sign} ${b} = ${c}`, x,
+      steps: [`${a}x = ${c} ${undo} ${b} = ${a * x}`, `x = ${a * x} ÷ ${a} = ${x}`],
+      tip: `Isole o termo com x antes de dividir: ${c} ${undo} ${b} = ${a * x}; só então ÷ ${a}.`,
+      check: `${a} × ${x} ${sign} ${b} = ${c}`,
+    });
+  },
+
+  // x on both sides, or parentheses.
+  3(rng) {
+    const x = int(rng, 2, 20);
+    if (rng() < 0.35) {
+      const a = int(rng, 2, 9);
+      const b = int(rng, 1, 15);
+      const total = a * (x + b);
+      return eq({
+        equation: `${a}(x + ${b}) = ${total}`, x,
+        steps: [`x + ${b} = ${total} ÷ ${a} = ${x + b}`, `x = ${x + b} − ${b} = ${x}`],
+        tip: `Não precisa distribuir: divida tudo por ${a} primeiro (${total} ÷ ${a} = ${x + b}).`,
+        check: `${a} × (${x} + ${b}) = ${total}`,
+      });
+    }
+    const c = int(rng, 1, 5);
+    const k = int(rng, 2, 6); // a - c
+    const a = c + k;
+    const b = int(rng, 1, k * x - 1);
+    const d = k * x - b; // ax − b = cx + d
+    return eq({
+      equation: `${a}x − ${b} = ${coef(c)} + ${d}`, x,
+      steps: [`${a}x − ${coef(c)} = ${d} + ${b}`, `${k}x = ${k * x}`, `x = ${k * x} ÷ ${k} = ${x}`],
+      tip: `Junte os x de um lado e os números do outro: ${a}x − ${coef(c)} = ${k}x e ${d} + ${b} = ${k * x}.`,
+      check: `${a} × ${x} − ${b} = ${a * x - b} e ${c === 1 ? x : `${c} × ${x}`} + ${d} = ${c * x + d}`,
+    });
+  },
+
+  // Decimal coefficients from everyday pricing.
+  4(rng) {
+    const kind = pick(rng, ['discount', 'raise', 'margin', 'commission']);
+    const x = int(rng, 2, 40) * 100;
+    if (kind === 'discount' || kind === 'raise') {
+      const p = pick(rng, [10, 20, 25, 30, 50]);
+      const down = kind === 'discount';
+      const f = roundTo(down ? 1 - p / 100 : 1 + p / 100, 2);
+      const r = roundTo(f * x, 2);
+      return eq({
+        context: down
+          ? `Com ${p}% de desconto, o cliente pagou ${money(r)}. Preço original (x)?`
+          : `Após reajuste de ${p}%, o contrato foi para ${money(r)}. Valor anterior (x)?`,
+        equation: `${n0(f)}x = ${n0(r)}`, x, unit: 'R$',
+        steps: [`x = ${n0(r)} ÷ ${n0(f)}`, `x = ${money(x)}`],
+        tip: `${money(r)} é ${n0(f * 100)}% do valor original. 10% dele = ${money(r)} ÷ ${n0(f * 10)} = ${money(x / 10)}; × 10 = ${money(x)}.`,
+        check: `${n0(f)} × ${n0(x)} = ${n0(r)}`,
+      });
+    }
+    if (kind === 'margin') {
+      const m = pick(rng, [10, 20, 30, 40, 50, 60]);
+      const cost = roundTo(x * (1 - m / 100), 2);
+      return eq({
+        context: `Custo de ${money(cost)} e margem de ${m}% sobre o preço. Preço de venda (x)?`,
+        equation: `x − ${n0(m / 100)}x = ${n0(cost)}`, x, unit: 'R$',
+        steps: [`${n0(1 - m / 100)}x = ${n0(cost)}`, `x = ${n0(cost)} ÷ ${n0(1 - m / 100)} = ${money(x)}`],
+        tip: `x é 1x: 1 − ${n0(m / 100)} = ${n0(1 - m / 100)}. O custo é ${100 - m}% do preço.`,
+        check: `${n0(x)} − ${n0(roundTo(x * m / 100, 2))} = ${n0(cost)}`,
+      });
+    }
+    const p = pick(rng, [5, 10, 20]);
+    const fixed = int(rng, 4, 40) * 50;
+    const sales = x * 10;
+    const total = fixed + (sales * p) / 100;
+    return eq({
+      context: `Fixo de ${money(fixed)} mais ${p}% de comissão deu ${money(total)}. Total vendido (x)?`,
+      equation: `${n0(p / 100)}x + ${n0(fixed)} = ${n0(total)}`, x: sales, unit: 'R$',
+      steps: [`${n0(p / 100)}x = ${n0(total)} − ${n0(fixed)} = ${n0(total - fixed)}`, `x = ${n0(total - fixed)} ÷ ${n0(p / 100)} = ${money(sales)}`],
+      tip: `Tire o fixo; o que sobra (${money(total - fixed)}) é ${p}% das vendas. Dividir por ${n0(p / 100)} é multiplicar por ${100 / p}.`,
+      check: `${n0(p / 100)} × ${n0(sales)} + ${n0(fixed)} = ${n0(total)}`,
+    });
+  },
+
+  // Business equations: break-even, target profit, comparing proposals.
+  5(rng) {
+    const kind = pick(rng, ['breakeven', 'target', 'compare', 'netRevenue']);
+    if (kind === 'breakeven') {
+      const unit = pick(rng, [10, 20, 25, 30, 40, 50]);
+      const cost = int(rng, 1, 12) * 5;
+      const x = int(rng, 2, 60) * 100;
+      const fixed = unit * x;
+      return eq({
+        context: `Preço de ${money(unit + cost)}, custo variável de ${money(cost)} e custo fixo de R$ ${mil(fixed)}. Unidades para empatar (x)?`,
+        equation: `${unit + cost}x = ${mil(fixed)} + ${cost}x`, x, unit: 'un',
+        steps: [`${unit + cost}x − ${cost}x = ${mil(fixed)}`, `${unit}x = ${mil(fixed)}`, `x = ${mil(fixed)} ÷ ${unit} = ${fmt(x, 0)} unidades`],
+        tip: `Cada unidade deixa ${money(unit + cost)} − ${money(cost)} = ${money(unit)}. Divida o custo fixo por esse valor.`,
+        check: `${unit} × ${fmt(x, 0)} = ${fmt(fixed, 0)}`,
+      });
+    }
+    if (kind === 'target') {
+      const unit = pick(rng, [20, 25, 40, 50, 80]);
+      const x = int(rng, 10, 60) * 100;
+      const revenue = unit * x;
+      const fixed = Math.max(1, Math.round((revenue * pick(rng, [0.3, 0.4, 0.5, 0.6])) / 1000)) * 1000;
+      const profit = revenue - fixed;
+      return eq({
+        context: `Cada venda deixa ${money(unit)} e o custo fixo é R$ ${mil(fixed)}. Vendas para lucrar R$ ${mil(profit)} (x)?`,
+        equation: `${unit}x − ${mil(fixed)} = ${mil(profit)}`, x, unit: 'un',
+        steps: [`${unit}x = ${mil(profit)} + ${mil(fixed)} = ${mil(revenue)}`, `x = ${mil(revenue)} ÷ ${unit} = ${fmt(x, 0)}`],
+        tip: `Some lucro e custo fixo (${mil(revenue)}) e divida pelo que cada venda deixa (${unit}).`,
+        check: `${unit} × ${fmt(x, 0)} − ${fmt(fixed, 0)} = ${fmt(profit, 0)}`,
+      });
+    }
+    if (kind === 'compare') {
+      const low = int(rng, 2, 12) * 10;
+      const diff = pick(rng, [10, 20, 25, 50]);
+      const x = int(rng, 2, 30) * 10;
+      const fixedB = int(rng, 1, 20) * 500;
+      const fixedA = fixedB + diff * x;
+      return eq({
+        context: `Proposta A: R$ ${fmt(fixedA, 0)} + ${money(low)} por hora. B: R$ ${fmt(fixedB, 0)} + ${money(low + diff)} por hora. Com quantas horas (x) empatam?`,
+        equation: `${fmt(fixedA, 0)} + ${low}x = ${fmt(fixedB, 0)} + ${low + diff}x`, x, unit: 'h',
+        steps: [`${fmt(fixedA, 0)} − ${fmt(fixedB, 0)} = ${low + diff}x − ${low}x`, `${fmt(diff * x, 0)} = ${diff}x`, `x = ${fmt(diff * x, 0)} ÷ ${diff} = ${x} horas`],
+        tip: `Compare só as diferenças: ${fmt(diff * x, 0)} a mais no fixo ÷ ${diff} a menos por hora.`,
+        check: `A = ${fmt(fixedA + low * x, 0)} e B = ${fmt(fixedB + (low + diff) * x, 0)}`,
+      });
+    }
+    const t = pick(rng, [10, 20, 25]);
+    const f = roundTo(1 - t / 100, 2);
+    const x = int(rng, 1, 20) * (t === 25 ? 40000 : 50000);
+    const net = roundTo(f * x, 2);
+    const cost = Math.max(1, Math.round((net * pick(rng, [0.3, 0.4, 0.5])) / 5000)) * 5000;
+    return eq({
+      context: `Impostos levam ${t}% da receita e os custos são R$ ${mil(cost)}. Receita (x) para sobrar R$ ${mil(net - cost)}?`,
+      equation: `${n0(f)}x − ${mil(cost)} = ${mil(net - cost)}`, x, unit: 'R$',
+      steps: [`${n0(f)}x = ${mil(net - cost)} + ${mil(cost)} = ${mil(net)}`, `x = ${mil(net)} ÷ ${n0(f)} = R$ ${mil(x)}`],
+      tip: `Some custos e resultado (${mil(net)}): isso é ${100 - t}% da receita. Divida por ${n0(f)}.`,
+      check: `${n0(f)} × ${mil(x)} = ${mil(net)}`,
+    });
+  },
+};
+
 // ---------- generators ----------
 // Each returns { op, prompt, expr, answer, unit, steps, tip? }.
+// Equations also return { equation, context }.
 
 const gen = {
   percent(c) {
@@ -424,6 +647,10 @@ const gen = {
       tip: `Fique com ${fmt(100 - t, 2)}% do faturamento (${M(r - tax)}) e só então subtraia os custos.`,
     };
   },
+
+  equation(c) {
+    return equationsByLevel[c.level](c.rng);
+  },
 };
 
 /** Acceptable absolute error for an answer. */
@@ -454,7 +681,7 @@ export function generateQuestion(level, { op, rng = Math.random } = {}) {
     level: info.n,
     answer,
     tolerance: toleranceFor(answer, q.unit, info.n),
-    timeLimit: info.timeLimit,
+    timeLimit: timeLimitFor(info.n, q.op),
   };
 }
 

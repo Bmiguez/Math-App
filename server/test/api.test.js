@@ -82,3 +82,15 @@ test('sync requires auth', async () => {
   const r = await call('/sync', { body: {} });
   assert.equal(r.status, 401);
 });
+
+test('the server accepts every operation the client can train', async () => {
+  const { OPS } = await import('../../client/src/lib/generator.js');
+  const reg = await call('/auth/register', { body: { email: 'ops@example.com', password: 'segredo123' } });
+  const sessions = Object.keys(OPS).map((op, i) => ({
+    id: `00000000-0000-4000-8000-00000000000${i}`, startedAt: 1, endedAt: 2, level: 1, mode: 'timed', focusOp: op,
+    total: 1, correct: 1, totalMs: 1000, byOp: { [op]: { n: 1, correct: 1, ms: 1000 } },
+  }));
+  const res = await call('/sync', { token: reg.body.token, body: { sessions, since: 0 } });
+  assert.deepEqual(res.body.rejected, []);
+  assert.equal(res.body.sessions.length, sessions.length);
+});

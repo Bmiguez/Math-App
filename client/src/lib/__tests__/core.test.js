@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { parseNumber, money, moneyCompact } from '../numbers.js';
-import { generateQuestion, isCorrect, OPS, LEVELS, formatAnswer } from '../generator.js';
+import { generateQuestion, isCorrect, OPS, LEVELS, formatAnswer, timeLimitFor } from '../generator.js';
 import { evaluate } from '../expr.js';
-import { summarizeSession, promotedLevel, aggregateByOp, weakestOps, weeklyProgress, weekStart } from '../stats.js';
+import { summarizeSession, promotedLevel, aggregateByOp, weakestOps, weeklyProgress, weekStart, weekDays } from '../stats.js';
 import { mergeProfile } from '../store.js';
 
 // Deterministic PRNG (mulberry32).
@@ -45,7 +45,7 @@ describe('generator', () => {
           expect(q.tip).not.toMatch(/NaN|undefined|Infinity/);
           expect(isCorrect(q, q.answer)).toBe(true);
           // The displayed answer must itself be accepted when typed back.
-          expect(isCorrect(q, parseNumber(formatAnswer(q).replace(/ (dias|unidades)$/, '')))).toBe(true);
+          expect(isCorrect(q, parseNumber(formatAnswer(q).replace(/ (dias|unidades|h)$/, '')))).toBe(true);
           expect(isCorrect(q, q.answer + Math.max(1, Math.abs(q.answer) * 0.05))).toBe(false);
         }
       }
@@ -66,6 +66,55 @@ describe('generator', () => {
     const rng = seeded(1);
     const ops = new Set(Array.from({ length: 300 }, () => generateQuestion(4, { rng }).op));
     expect(ops.has('sequence')).toBe(true);
+  });
+});
+
+// Independent check: plug the answer into both sides of the displayed equation.
+function side(text, x) {
+  const js = text
+    .replace(/\./g, '').replace(/,/g, '.')
+    .replace(/([\d.]+) mil/g, '($1*1000)')
+    .replace(/([\d.]+)\(/g, '$1*(')
+    .replace(/([\d.]+)x/g, '$1*x')
+    .replace(/−/g, '-').replace(/÷/g, '/');
+  return Function('x', `return ${js}`)(x);
+}
+
+describe('equations', () => {
+  it('the answer solves the displayed equation at every level', () => {
+    const rng = seeded(11);
+    for (const { n } of LEVELS) {
+      for (let i = 0; i < 1000; i++) {
+        const q = generateQuestion(n, { op: 'equation', rng });
+        const [l, r] = q.equation.split(' = ');
+        const [a, b] = [side(l, q.answer), side(r, q.answer)];
+        expect(Math.abs(a - b), `${q.equation} | x = ${q.answer}`).toBeLessThan(1e-6 * Math.max(1, Math.abs(b)));
+        expect(q.answer).toBeGreaterThan(0);
+        expect(Number.isInteger(q.answer)).toBe(true);
+        expect(q.equation).not.toMatch(/(?:^|\s)-|[+−] 0(\s|$)/);
+      }
+    }
+  });
+
+  it('checks shown in the steps are true equalities', () => {
+    const rng = seeded(5);
+    for (const { n } of LEVELS) {
+      for (let i = 0; i < 500; i++) {
+        const q = generateQuestion(n, { op: 'equation', rng });
+        const check = q.steps.at(-1).replace('Confira: ', '');
+        for (const part of check.split(' e ').filter((p) => !/^[AB] = /.test(p))) {
+          const [l, r] = part.split(' = ').map((t) => side(t.replace(/×/g, '*'), 0));
+          expect(l, check).toBeCloseTo(r, 4);
+        }
+      }
+    }
+  });
+
+  it('time limits stay within 5–10 seconds', () => {
+    for (const { n } of LEVELS) for (const op of Object.keys(OPS)) {
+      expect(timeLimitFor(n, op)).toBeGreaterThanOrEqual(5);
+      expect(timeLimitFor(n, op)).toBeLessThanOrEqual(10);
+    }
   });
 });
 
@@ -105,6 +154,13 @@ describe('stats', () => {
     const weak = weakestOps(aggregateByOp([s1]));
     expect(weak[0].op).toBe('margin');
     expect(weak[0].accuracy).toBeCloseTo(0.4);
+  });
+
+  it('splits the current week by day', () => {
+    const now = new Date(2026, 0, 14, 12); // Wednesday
+    const at = (d) => new Date(2026, 0, d, 9).getTime();
+    expect(weekDays([{ endedAt: at(12), total: 10 }, { endedAt: at(14), total: 5 }, { endedAt: at(14), total: 7 }, { endedAt: at(11), total: 99 }], now))
+      .toEqual([10, 0, 12, 0, 0, 0, 0]);
   });
 
   it('weekly progress counts questions since Monday', () => {

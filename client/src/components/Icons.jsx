@@ -3,10 +3,10 @@ const line = { ...base, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 
 
 export const Logo = () => (
   <svg viewBox="0 0 64 64" aria-hidden="true">
-    <rect width="64" height="64" rx="14" fill="#12355B" />
+    <rect width="64" height="64" rx="14" fill="#1257B8" />
     <path d="M44 16 20 48" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
     <circle cx="21.5" cy="21.5" r="5.5" fill="none" stroke="#fff" strokeWidth="4" />
-    <circle cx="42.5" cy="42.5" r="5.5" fill="none" stroke="#7FB2E5" strokeWidth="4" />
+    <circle cx="42.5" cy="42.5" r="5.5" fill="none" stroke="#A9D0FF" strokeWidth="4" />
   </svg>
 );
 

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { loadAuth, saveAuth, authApi, LOCAL_MODE, LOCAL_AUTH } from './lib/store.js';
 import { useUserData } from './hooks/useUserData.js';
 import { IconTrain, IconCalc, IconChart, IconUser } from './components/Icons.jsx';
@@ -52,6 +52,8 @@ function Shell({ auth, onLogout }) {
     ok: 'Sincronizado',
   }[syncState];
 
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [tab]);
+
   const current = TABS.find((t) => t.id === tab);
 
   return (
@@ -83,7 +85,7 @@ function Shell({ auth, onLogout }) {
             ) : tab === 'meeting' ? (
               <Meeting />
             ) : tab === 'dashboard' ? (
-              <Dashboard data={data} />
+              <Dashboard data={data} onTrain={() => setTab('train')} />
             ) : (
               <Account auth={auth} data={data} onLogout={logout} />
             )}

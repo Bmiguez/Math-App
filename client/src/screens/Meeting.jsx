@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { evaluate } from '../lib/expr.js';
 import { SegThumb } from '../components/Motion.jsx';
+import OpIcon from '../components/OpIcon.jsx';
 import { parseNumber, fmt, money, pct } from '../lib/numbers.js';
 
 const TOOLS = [
-  { id: 'expr', label: 'Expressão' },
-  { id: 'discount', label: 'Desconto / acréscimo' },
-  { id: 'margin', label: 'Margem' },
-  { id: 'price', label: 'Preço-alvo' },
-  { id: 'rule3', label: 'Regra de três' },
-  { id: 'interest', label: 'Juros simples' },
+  { id: 'expr', label: 'Expressão', icon: 'addsub' },
+  { id: 'discount', label: 'Desconto / acréscimo', icon: 'percent' },
+  { id: 'margin', label: 'Margem', icon: 'margin' },
+  { id: 'price', label: 'Preço-alvo', icon: 'mult' },
+  { id: 'rule3', label: 'Regra de três', icon: 'proportion' },
+  { id: 'interest', label: 'Juros simples', icon: 'interest' },
 ];
 
 const TOOL_KEY = 'ca.meetingTool';
@@ -26,10 +27,10 @@ export default function Meeting() {
 
   return (
     <div>
-      <p className="footnote" style={{ margin: '-8px 4px 14px' }}>Calculadoras rápidas para usar durante a reunião.</p>
+      <p className="footnote" style={{ margin: '-8px 4px 14px' }}>Contas prontas para usar durante a reunião.</p>
       <div className="calc-tabs" role="group" aria-label="Ferramenta">
         {TOOLS.map((t) => (
-          <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => choose(t.id)}>{t.label}</button>
+          <button key={t.id} type="button" aria-pressed={tool === t.id} onClick={() => choose(t.id)}><OpIcon op={t.icon} size={28} />{t.label}</button>
         ))}
       </div>
       <div className="card"><Tool /></div>

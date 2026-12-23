@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Logo } from '../components/Icons.jsx';
 import { LOCAL_MODE } from '../lib/store.js';
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -34,7 +35,10 @@ export default function Account({ auth, data, onLogout }) {
     return (
       <div className="stack">
         <div className="card">
-          <h2>Versão sem login</h2>
+          <div className="brand" style={{ marginBottom: 14 }}>
+            <Logo />
+            <div>Cálculo Ágil<small>Versão sem login</small></div>
+          </div>
           <p className="small" style={{ marginBottom: 0 }}>
             Seu nível, suas sessões e sua meta ficam salvos neste navegador ({data.sessions.length} sessões até agora).
             Não há sincronização entre aparelhos, e limpar os dados do navegador apaga o histórico.

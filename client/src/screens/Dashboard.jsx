@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import SpeedChart from '../components/SpeedChart.jsx';
 import { OPS, levelInfo } from '../lib/generator.js';
-import { aggregateByOp, weakestOps, totals, weeklyProgress, speedSeries, recentSessions, accuracy, HISTORY_SIZE } from '../lib/stats.js';
+import { aggregateByOp, weakestOps, totals, weeklyProgress, weekDays, speedSeries, recentSessions, accuracy, HISTORY_SIZE } from '../lib/stats.js';
 import { CountUp } from '../components/Motion.jsx';
+import OpIcon from '../components/OpIcon.jsx';
+import Ring from '../components/Ring.jsx';
+import WeekCard from '../components/WeekCard.jsx';
 import { fmt, formatMs } from '../lib/numbers.js';
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-export default function Dashboard({ data }) {
+export default function Dashboard({ data, onTrain }) {
   const { sessions, profile } = data;
   const t = useMemo(() => totals(sessions), [sessions]);
   const agg = useMemo(() => aggregateByOp(sessions), [sessions]);
@@ -29,53 +32,54 @@ export default function Dashboard({ data }) {
 
   if (!sessions.length) {
     return (
-      <div className="card">
-        <h2>Painel</h2>
-        <p className="muted" style={{ marginBottom: 0 }}>Complete sua primeira sessão de treino para ver velocidade, acurácia por operação e evolução.</p>
-      </div>
+      <section className="hero" aria-label="Painel vazio">
+        <span className="hero-num" aria-hidden="true">%</span>
+        <div className="hero-text">
+          <h2>Seu desempenho aparece aqui</h2>
+          <p>Complete um treino para ver velocidade, acurácia por operação e evolução.</p>
+        </div>
+        <button type="button" className="btn btn-hero btn-block" onClick={onTrain}>Ir para o treino</button>
+      </section>
     );
   }
 
   return (
     <div className="stack">
-      <div className="kpis">
-        <div className="card kpi">
-          <div className="label">Nível recomendado</div>
-          <div className="value">{profile.level}</div>
-          <div className="sub">{levelInfo(profile.level).name}</div>
+      <section className="hero hero-result" aria-label="Resumo geral">
+        <div className="hero-tag">Nível recomendado: {profile.level} · {levelInfo(profile.level).name}</div>
+        <div className="result-body">
+          <Ring ratio={t.accuracy} size={148} stroke={14} label={`Acurácia de ${fmt(t.accuracy * 100, 0)}%`}>
+            <strong className="ring-big"><CountUp value={t.accuracy * 100} format={(v) => `${fmt(v, 0)}%`} /></strong>
+            <span className="ring-small">acurácia</span>
+          </Ring>
+          <dl className="hero-stats">
+            <div>
+              <dt>Tempo por questão</dt>
+              <dd><CountUp value={t.avgMs} format={formatMs} /></dd>
+              {trend != null && <span className="hero-sub">{trend <= 0 ? '−' : '+'}{fmt(Math.abs(trend) * 100, 0)}% que nas 5 sessões anteriores</span>}
+            </div>
+            <div><dt>Questões certas</dt><dd>{t.correct}/{t.total}</dd></div>
+            <div><dt>Sessões</dt><dd><CountUp value={t.sessions} format={(v) => String(Math.round(v))} /></dd></div>
+          </dl>
         </div>
-        <div className="card kpi">
-          <div className="label">Acurácia</div>
-          <div className="value"><CountUp value={t.accuracy * 100} format={(v) => `${fmt(v, 0)}%`} /></div>
-          <div className="sub">{t.correct} de {t.total} questões</div>
-        </div>
-        <div className="card kpi">
-          <div className="label">Tempo médio</div>
-          <div className="value"><CountUp value={t.avgMs} format={formatMs} /></div>
-          <div className="sub">
-            {trend == null ? 'por questão' : `${trend <= 0 ? '−' : '+'}${fmt(Math.abs(trend) * 100, 0)}% vs. 5 sessões anteriores`}
-          </div>
-        </div>
-        <div className="card kpi">
-          <div className="label">Sessões</div>
-          <div className="value"><CountUp value={t.sessions} format={(v) => String(Math.round(v))} /></div>
-          <div className="sub">no total</div>
-        </div>
-      </div>
+      </section>
 
       <div className="grid-2">
-        <WeeklyGoal week={week} onSave={data.setWeeklyGoal} />
+        <WeeklyGoal week={week} days={weekDays(sessions)} onSave={data.setWeeklyGoal} />
         <div className="card">
           <h2>Onde você mais erra</h2>
           {weak.length ? (
-            <ol style={{ margin: 0, paddingLeft: 20 }}>
+            <ul className="error-list">
               {weak.map((w) => (
-                <li key={w.op} style={{ padding: '3px 0' }}>
-                  <strong>{w.label}</strong>{' '}
-                  <span className="muted small">— {fmt(w.accuracy * 100, 0)}% de acerto em {w.n} questões, {formatMs(w.avgMs)} em média</span>
+                <li key={w.op}>
+                  <OpIcon op={w.op} />
+                  <div>
+                    <strong>{w.label}</strong>
+                    <div className="muted small">{fmt(w.accuracy * 100, 0)}% de acerto em {w.n} questões, {formatMs(w.avgMs)} em média</div>
+                  </div>
                 </li>
               ))}
-            </ol>
+            </ul>
           ) : (
             <p className="small muted" style={{ margin: 0 }}>Nenhuma operação abaixo de 90% de acerto (mínimo de 3 questões).</p>
           )}
@@ -83,7 +87,8 @@ export default function Dashboard({ data }) {
       </div>
 
       <div className="card">
-        <h2>Evolução da velocidade <span className="muted small" style={{ fontWeight: 400 }}>· segundos por questão, últimas {HISTORY_SIZE} sessões (menor é melhor)</span></h2>
+        <h2 style={{ marginBottom: 2 }}>Evolução da velocidade</h2>
+        <p className="footnote" style={{ margin: '0 0 12px' }}>Segundos por questão nas últimas {HISTORY_SIZE} sessões. Menor é melhor.</p>
         <SpeedChart series={series} />
       </div>
 
@@ -92,8 +97,8 @@ export default function Dashboard({ data }) {
         <div className="bars">
           {[...ops].sort((a, b) => b.accuracy - a.accuracy).map((o) => (
             <div className="bar-row" key={o.op}>
-              <span>{o.label} <span className="muted small">({o.n})</span></span>
-              <div className="bar-track" title={`${fmt(o.accuracy * 100, 1)}% · ${formatMs(o.avgMs)} por questão`}>
+              <span className="op-cell"><OpIcon op={o.op} size={26} /><span className="op-label">{o.label}</span></span>
+              <div className="bar-track" title={`${fmt(o.accuracy * 100, 1)}% em ${o.n} questões · ${formatMs(o.avgMs)} por questão`}>
                 <div className="bar-fill" style={{ width: `${o.accuracy * 100}%` }} />
               </div>
               <span className="v">{fmt(o.accuracy * 100, 0)}%</span>
@@ -133,7 +138,7 @@ export default function Dashboard({ data }) {
   );
 }
 
-function WeeklyGoal({ week, onSave }) {
+function WeeklyGoal({ week, days, onSave }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(String(week.goal));
   const save = (e) => {
@@ -145,14 +150,7 @@ function WeeklyGoal({ week, onSave }) {
     }
   };
   return (
-    <div className="card">
-      <h2>Meta semanal</h2>
-      <div className="num" style={{ fontSize: 22, fontWeight: 700 }}>
-        {week.done} <span className="muted small" style={{ fontWeight: 500 }}>de {week.goal} questões · {fmt(week.ratio * 100, 0)}%</span>
-      </div>
-      <div className="meter" style={{ marginTop: 8 }} role="progressbar" aria-valuenow={week.done} aria-valuemin={0} aria-valuemax={week.goal}>
-        <span style={{ width: `${week.ratio * 100}%` }} />
-      </div>
+    <WeekCard week={week} days={days}>
       {editing ? (
         <form onSubmit={save} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input className="input" type="number" min="1" max="10000" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Questões por semana" />
@@ -164,6 +162,6 @@ function WeeklyGoal({ week, onSave }) {
           <button type="button" className="btn-link" onClick={() => { setValue(String(week.goal)); setEditing(true); }}>Alterar meta</button>
         </p>
       )}
-    </div>
+    </WeekCard>
   );
 }

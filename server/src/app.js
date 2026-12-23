@@ -6,7 +6,7 @@ import {
   hashPassword, verifyPassword, hashToken, newToken, newId, normalizeEmail, validateCredentials, rateLimiter,
 } from './auth.js';
 
-const OPS = new Set(['percent', 'margin', 'mult', 'div', 'addsub', 'proportion', 'interest', 'sequence']);
+const OPS = new Set(['percent', 'margin', 'mult', 'div', 'addsub', 'proportion', 'interest', 'sequence', 'equation']);
 const MODES = new Set(['practice', 'timed']);
 const MAX_LEVEL = 5;
 const MAX_SYNC_BATCH = 500;

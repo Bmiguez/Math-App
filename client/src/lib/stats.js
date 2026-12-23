@@ -110,6 +110,16 @@ export function weeklyProgress(sessions, goal, now = new Date()) {
   return { done, goal, ratio: goal ? Math.min(done / goal, 1) : 0, sessions: week.length };
 }
 
+/** Questions answered on each day of the current week, Monday first. */
+export function weekDays(sessions, now = new Date()) {
+  const start = weekStart(now);
+  const days = Array(7).fill(0);
+  for (const s of sessions) {
+    if (s.endedAt >= start) days[(new Date(s.endedAt).getDay() + 6) % 7] += s.total;
+  }
+  return days;
+}
+
 /** Per-session speed/accuracy series for charts (oldest first). */
 export function speedSeries(sessions, n = HISTORY_SIZE) {
   return recentSessions(sessions, n).map((s) => ({

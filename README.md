@@ -5,8 +5,9 @@ Aplicativo web (PWA, mobile-first, offline) para treinar e executar cálculos me
 ## Funcionalidades
 
 - **Níveis de dificuldade livres** (1 Percentuais simples → 5 Números reais), com cenários de negócio em PT-BR. O app mantém um **nível recomendado**, que avança ao atingir **85%+ numa sessão de 10+ questões** nele ou acima.
+- **Equações (achar o X)** nos 5 níveis: uma operação (`x + 15 = 40`), duas (`3x + 20 = 80`), x dos dois lados ou parênteses (`5x − 12 = 2x + 18`), coeficientes decimais de preço (`0,8x = 240`) e problemas de negócio (ponto de equilíbrio, meta de lucro, comparação de propostas). Toda resposta traz dica, passo a passo e prova real. Tempo: 8 s no nível 1 e 10 s nos demais. Também aparecem nas sessões mistas.
 - **Contra-relógio** (6–10 s por questão conforme o nível) ou **treino livre**; cronômetro visível; feedback imediato (correto/errado) com tempo e resposta certa, e sempre um bloco **"Como resolver"** com atalho mental usando os números da questão, passo a passo e expressão do cálculo — também quando você acerta.
-- **Reforço dirigido**: sessões só com a operação em que você mais erra.
+- **Treino por operação**: grade com as 9 operações, cada uma com ícone, cor própria e seu percentual de acerto.
 - **Modo reunião**: calculadora de expressões (`20% de 500 - 50`, `1,2 mi × 15%`, `500 + 10%`), desconto/acréscimo, margem, preço-alvo, regra de três (direta/inversa) e juros simples.
 - **Painel**: nível, acurácia, tempo médio com tendência, meta semanal editável, evolução da velocidade, acurácia por operação, pontos fracos e histórico das últimas 20 sessões.
 - **Offline**: tudo roda localmente (IndexedDB + service worker). Sessões feitas offline entram numa fila e são sincronizadas ao reconectar.
@@ -19,6 +20,8 @@ Entrada numérica aceita `1.250,50`, `1250.5`, `15 mil`, `15k`, `2,5 mi`. Em cel
 Segue as Human Interface Guidelines da Apple (via [apple-design-skill](https://github.com/dickwu/apple-design-skill)): fonte do sistema com escala de estilos de texto em `rem`, contraste mínimo de 4,5:1 (valores anotados em `client/src/styles.css`), alvos de toque de 44px, conteúdo opaco agrupado e uma única camada de vidro translúcido (a barra de abas flutuante), com alternativa opaca para *reduzir transparência* e *aumentar contraste*. O exercício é uma tarefa focada: a barra de abas some e "Encerrar" fica no topo.
 
 **Movimento**: animações curtas e sem bloquear a entrada — indicador que desliza nos seletores e na barra de abas, botões que "afundam" ao toque, conteúdo e títulos que entram ao trocar de aba, pergunta nova deslizando no exercício, ícone de resultado com leve mola, contadores e barras animados no resumo e no painel, e a linha do gráfico se desenhando. Com *reduzir movimento* ativado no sistema, tudo aparece sem animação.
+
+**Identidade**: um único campo de cor forte (painel azul) marca o que importa em cada tela — próximo treino, pergunta, resultado e resumo —, verde-menta indica progresso sobre ele e cada operação tem cor e ícone próprios (`components/OpIcon.jsx`).
 
 ## Arquitetura
 

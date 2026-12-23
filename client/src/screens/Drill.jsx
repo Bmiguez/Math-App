@@ -2,6 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { generateQuestion, isCorrect, formatAnswer, OPS } from '../lib/generator.js';
 import { parseNumber, fmt, money, moneyCompact, pct } from '../lib/numbers.js';
 import { IconCheck, IconX, IconBulb } from '../components/Icons.jsx';
+import OpIcon from '../components/OpIcon.jsx';
+import Equation from '../components/Equation.jsx';
+
+// Keep "R$" on the same line as its value.
+const tie = (s) => s.replace(/R\$ /g, 'R$\u00a0').replace(/(\d) (mil?|bi)\b/g, '$1\u00a0$2');
 
 const KEYS = ['7', '8', '9', 'del', '4', '5', '6', 'mil', '1', '2', '3', 'mi', '-', '0', ',', 'ok'];
 
@@ -143,17 +148,31 @@ export default function Drill({ level, mode, count, focusOp, onFinish, onQuit })
         </div>
         <div className="timer" ref={timerEl} role="timer" aria-label="Cronômetro">{timed ? `${question.timeLimit}s` : '0,0s'}</div>
       </div>
-      {timed && <div className="timebar" ref={barEl}><span /></div>}
+      <div className="marks" aria-hidden="true">
+        {Array.from({ length: count }, (_, i) => {
+          const a = attemptsRef.current[i];
+          return <span key={i} data-state={a ? (a.correct ? 'ok' : 'err') : i === index ? 'now' : undefined} />;
+        })}
+      </div>
 
-      <div className="card">
-        <div key={question.id} className="q-enter">
-          <div className="q-op">{OPS[question.op]}{focusOp ? ' · reforço' : ''}</div>
-          <p className="q-prompt">{question.prompt}</p>
+      <div className="drill-card">
+        <div className="q-panel">
+          <div key={question.id} className="q-enter">
+            <div className="q-op"><OpIcon op={question.op} size={28} />{OPS[question.op]}</div>
+            {question.equation ? (
+              <>
+                {question.context && <p className="q-prompt q-context">{tie(question.context)}</p>}
+                <Equation text={question.equation} />
+              </>
+            ) : <p className="q-prompt">{tie(question.prompt)}</p>}
+          </div>
+          {timed && <div className="timebar" ref={barEl}><span /></div>}
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); if (!result) submit(); }}>
           <div className="answer-row" data-wrong={!!result && !result.correct}>
-            {unitBefore && <span className="unit">R$</span>}
+            {question.equation && <span className="unit"><var>x</var>&nbsp;=</span>}
+            {unitBefore && !question.equation && <span className="unit">R$</span>}
             <input
               ref={inputEl}
               className="input answer-input"
@@ -197,7 +216,7 @@ export default function Drill({ level, mode, count, focusOp, onFinish, onQuit })
             <ul className="steps">
               {question.steps.map((s) => <li key={s}>{s}</li>)}
             </ul>
-            <div className="expr">Cálculo: {question.expr}</div>
+            {!question.equation && <div className="expr">Cálculo: {question.expr}</div>}
           </section>
         )}
 
